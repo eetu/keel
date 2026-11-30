@@ -255,7 +255,7 @@ export const EXAMPLE_SERVICES: readonly ServiceSpec[] = [
     name: SESSION_GATE,
     description: "Forward-auth gate in front of every SSO route",
     image:
-      "quay.io/oauth2-proxy/oauth2-proxy:v7.15.5@sha256:8498b0d0ef0a7b29686414000a08aee467f02d0299c9ed1e006a8f33fc017916",
+      "quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048",
     port: OAUTH2_PROXY_PORT,
     memory: { max: 48, measuredMb: 18, tier: "core" },
     // Traefik calls it as a middleware, but the browser is sent back here after
