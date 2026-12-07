@@ -6,11 +6,11 @@ __metadata:
   cacheKey: 10
 
 "@anarkisti/biome-config@npm:^1.0.0":
-  version: 1.0.0
-  resolution: "@anarkisti/biome-config@npm:1.0.0"
+  version: 1.1.1
+  resolution: "@anarkisti/biome-config@npm:1.1.1"
   peerDependencies:
     "@biomejs/biome": ^2.5.0
-  checksum: 10/c13a1cc3ea44333a1623c21967ffcdf6a76f0962dd503b90eaeebdf89dd6ee9006d1322aae94ca0fe5c855e2272c5b4d42d470706a5d8c97e950e60f9c0c3b77
+  checksum: 10/6e18b72e29b1a870b23cad290924275ded676f154f75b4a466de923de36088c8be33796237fb40449e704a3cdad263756e445c6023aabf1090c0268c5218a29e
   languageName: node
   linkType: hard
 
