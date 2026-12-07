@@ -570,7 +570,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@opentelemetry/api@npm:^1.3.0, @opentelemetry/api@npm:^1.9":
+"@opentelemetry/api@npm:^1.3.0, @opentelemetry/api@npm:^1.9, @opentelemetry/api@npm:~1.9":
   version: 1.9.1
   resolution: "@opentelemetry/api@npm:1.9.1"
   checksum: 10/b26032739d3c54ca99b5a2920844a1fbd4c3ee383cacbb0915e8c706a2626fe91e96feaa6e893397abe0545dc8d0a765b220aa18a31b1773176eeaf3a225e10e
@@ -887,11 +887,11 @@ __metadata:
   linkType: hard
 
 "@pulumi/cloudflare@npm:^6.20.0":
-  version: 6.20.0
-  resolution: "@pulumi/cloudflare@npm:6.20.0"
+  version: 6.25.0
+  resolution: "@pulumi/cloudflare@npm:6.25.0"
   dependencies:
-    "@pulumi/pulumi": "npm:^3.142.0"
-  checksum: 10/47d9f996031e6614bca019e78a769710329bc67cef37333dee853a787ec7b043dcc6d86e6949840827fad3eff88221d6eb7aeb4c8a90338ce6435f98cb539855
+    "@pulumi/pulumi": "npm:^3.269.0"
+  checksum: 10/14afdb42465bee9c4cd67db4172eab3d33939408b5d0faa120b9b214ab18f58f1f19b58780e997e7fb6bd6b818b6d8fc56987f8dc7d1a238714cecbcd8c59f0d
   languageName: node
   linkType: hard
 
@@ -985,6 +985,46 @@ __metadata:
     typescript:
       optional: true
   checksum: 10/60268713278919035245baceef5f87a1b41b56298f2a712df8c70f5d81709921c9837e4544ba6f639453d30c4082af8f148c0bd45953d8a37435e4b15ae42c68
+  languageName: node
+  linkType: hard
+
+"@pulumi/pulumi@npm:^3.269.0":
+  version: 3.279.0
+  resolution: "@pulumi/pulumi@npm:3.279.0"
+  dependencies:
+    "@grpc/grpc-js": "npm:^1.10.1"
+    "@logdna/tail-file": "npm:^2.0.6"
+    "@opentelemetry/api": "npm:~1.9"
+    "@opentelemetry/core": "npm:^2.9"
+    "@opentelemetry/exporter-trace-otlp-grpc": "npm:^0.220"
+    "@opentelemetry/exporter-zipkin": "npm:^2.9"
+    "@opentelemetry/instrumentation": "npm:^0.220"
+    "@opentelemetry/instrumentation-grpc": "npm:^0.220"
+    "@opentelemetry/resources": "npm:^2.9"
+    "@opentelemetry/sdk-trace-base": "npm:^2.9"
+    "@opentelemetry/sdk-trace-node": "npm:^2.9"
+    "@opentelemetry/semantic-conventions": "npm:^1.42"
+    "@types/google-protobuf": "npm:^3.15.5"
+    "@types/semver": "npm:^7.5.6"
+    execa: "npm:^5.1.0"
+    google-protobuf: "npm:^3.21.4"
+    ini: "npm:^2.0.0"
+    js-yaml: "npm:^4.3.2"
+    minimist: "npm:^1.2.6"
+    normalize-package-data: "npm:^6.0.0"
+    require-from-string: "npm:^2.0.1"
+    semver: "npm:^7.5.2"
+    source-map-support: "npm:^0.5.6"
+    upath: "npm:^1.1.0"
+  peerDependencies:
+    ts-node: ">= 7.0.1 < 12"
+    typescript: ">= 3.8.3 < 7"
+  peerDependenciesMeta:
+    ts-node:
+      optional: true
+    typescript:
+      optional: true
+  checksum: 10/91e549476de3980511b28523f81172d8d3c2e0c0e0f45920e61c69629fb3236747dc798f6e5eefc112d827cf0d275e10c79d51e81582e773d2a7915a19db3f1b
   languageName: node
   linkType: hard
 
@@ -1932,6 +1972,17 @@ __metadata:
   bin:
     js-yaml: bin/js-yaml.js
   checksum: 10/2ce71b5d632abbd77da80447bf860e8a0264e54bffe94840984887d58b023761495b523727547904517a6107a1ef189854b361e0fc44995ee13a84f222d7bd42
+  languageName: node
+  linkType: hard
+
+"js-yaml@npm:^4.3.2":
+  version: 4.3.2
+  resolution: "js-yaml@npm:4.3.2"
+  dependencies:
+    argparse: "npm:^2.0.1"
+  bin:
+    js-yaml: bin/js-yaml.js
+  checksum: 10/05c44b9c73e4901d92703b155e76518df64bf01ac62e4c036b47de4b391e19b72e32656e8954d51b436307f08cc9d0c0d4ec617d061cf2f65fffee9f3114bee7
   languageName: node
   linkType: hard
 
