@@ -189,7 +189,7 @@ export const EXAMPLE_SERVICES: readonly ServiceSpec[] = [
     name: "kanidm",
     description: "Identity provider — the OIDC issuer everything else trusts",
     image:
-      "docker.io/kanidm/server:1.11.2@sha256:e45f00bd354c1fc1c06a4be484b4e87b094c431e78280f1d19e911815e63efb5",
+      "docker.io/kanidm/server:1.12.3@sha256:584c9b301e1c24cf7e62b808b19d13904f11e4a55887b68368e157824fa39b6c",
     port: KANIDM_PORT,
     // Same shape as Traefik's above: 45 MB of the 47 is the Rust binary's own
     // text, and a 48 MB MemoryHigh sat underneath it — 9,465 throttle events
