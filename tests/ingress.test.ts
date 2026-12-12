@@ -8,7 +8,8 @@ import { describe, expect, it } from "vitest";
 import { renderTraefikRoute } from "../src/adapters/traefik";
 import { INSTALLATION } from "../src/config/installation";
 import { SERVICES } from "../src/config/services";
-import { catalogOf, runSetup, subdomainOf } from "../src/config/spec";
+import { catalogOf, consolePeers, runSetup, subdomainOf } from "../src/config/spec";
+import type { Installation } from "../src/config/types";
 import { renderAll } from "../src/render";
 import {
   NFT_SERVICES_PATH,
@@ -123,8 +124,24 @@ describe("what the kernel is checked against", () => {
       "world_udp",
       "proxy_tcp",
       "proxy4",
+      "fleet4",
     ]);
     expect(lines).toContain("world_tcp=");
+  });
+
+  it("admits exactly the boards the console is sent to, in the order the kernel answers", () => {
+    // One list feeds both: a peer named in the console's targets and missing
+    // from fleet4 is a board sending every line into a drop rule. The order is a
+    // string sort because that is how the provider sorts `nft -j`'s addresses,
+    // and any other order is a reload on every deploy.
+    const peers = ["192.0.2.30", "192.0.2.4", "192.0.2.4"];
+    expect(nftSetElements(specs, "", peers).split("\n")).toContain("fleet4=192.0.2.30, 192.0.2.4");
+    expect(renderNftServices(specs, "", peers)).toContain(
+      "set fleet4 { type ipv4_addr; elements = { 192.0.2.30, 192.0.2.4 } }",
+    );
+    expect(nftSetElements(specs).split("\n")).toContain("fleet4=");
+    expect(renderNftServices(specs)).not.toContain("fleet4");
+    expect(() => renderNftServices(specs, "", ["raspo"])).toThrow(/IPv4/);
   });
 
   it("names the proxy's address only where a routed port needs it", () => {
@@ -151,8 +168,9 @@ describe("what the kernel is checked against", () => {
     // Two renderings of one list, and nothing but this holds them together. A
     // drift between them is a resource asking for a port the file never wrote,
     // which reloads the filter on every deploy and never converges.
-    const file = renderNftServices(specs);
-    for (const line of nftSetElements(specs).split("\n")) {
+    const peers = ["192.0.2.4"];
+    const file = renderNftServices(specs, "", peers);
+    for (const line of nftSetElements(specs, "", peers).split("\n")) {
       const set = line.slice(0, line.indexOf("="));
       const ports = line.slice(line.indexOf("=") + 1);
       if (ports === "") {
@@ -163,5 +181,31 @@ describe("what the kernel is checked against", () => {
         expect(file, `${set} ${port}`).toMatch(new RegExp(`set ${set} \\{[^}]*\\b${port}\\b`));
       }
     }
+  });
+});
+
+describe("the boards a kernel console goes to", () => {
+  const fleet = (hosts: Installation["hosts"]): Installation => ({ ...INSTALLATION, hosts });
+
+  it("is every other board with an address, never the board itself", () => {
+    // Symmetric: each board admits exactly the boards that send to it, because
+    // both are this one list read from the other end.
+    const installation = fleet({
+      a: { ramMb: 1024, address: "192.0.2.10" },
+      b: { ramMb: 1024, address: "192.0.2.2" },
+      c: { ramMb: 1024 },
+    });
+    expect(consolePeers(installation, "a")).toEqual(["192.0.2.2"]);
+    expect(consolePeers(installation, "b")).toEqual(["192.0.2.10"]);
+  });
+
+  it("is nobody for a board without an address", () => {
+    // Its peers would have no address to admit it from, so every line it sent
+    // would fall into their drop rule.
+    const installation = fleet({
+      a: { ramMb: 1024 },
+      b: { ramMb: 1024, address: "192.0.2.2" },
+    });
+    expect(consolePeers(installation, "a")).toEqual([]);
   });
 });

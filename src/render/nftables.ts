@@ -1,3 +1,4 @@
+import { NETCONSOLE_PORT } from "./netconsole";
 import { NETWORK_INTERFACES } from "./quadlet";
 import { dedent, file, merge, type Tree } from "./tree";
 
@@ -50,6 +51,11 @@ function ruleset(): Tree {
           set proxy4 { type ipv4_addr; }
           set proxy_tcp { type inet_service; }
 
+          # The other boards, whose kernel consoles this one keeps. Their port
+          # answers them and nothing else: a log any LAN client could write
+          # into is a log nobody could believe.
+          set fleet4 { type ipv4_addr; }
+
           chain input {
               type filter hook input priority filter; policy drop;
 
@@ -88,6 +94,7 @@ function ruleset(): Tree {
               ip6 saddr @mesh6 tcp dport @mesh_tcp accept
               ip6 saddr @mesh6 udp dport @mesh_udp accept
               ip saddr @proxy4 tcp dport @proxy_tcp accept
+              ip saddr @fleet4 udp dport ${NETCONSOLE_PORT} accept
 
               tcp dport @world_tcp accept
               udp dport @world_udp accept

@@ -1159,6 +1159,19 @@ start` on it is a no-op, and a name list written after boot would sit
   after two minutes concludes the board is dead. Wait, then check
   `systemd-analyze blame` and `systemd-analyze critical-chain unbound.service`
   before touching anything.
+- **A board that hangs leaves its kernel log on the other board.** About one
+  first boot in three after raspi's weekly update has gone dark a few minutes
+  in. It drops off the LAN entirely, its journal ends where the disk stopped
+  taking writes, `last -x` calls it `crash`, and a power cycle boots clean. The
+  cause is unknown. systemd feeds the BCM2835 watchdog
+  (`RuntimeWatchdogSec=15s`, `src/render/base.ts`), so a hang that stops PID 1
+  resets the board without a hand on the power. `keel-netconsole.service` sends
+  the kernel console at level 7 to every other board with an `address`, and the
+  receiving board's `keel-netconsole-sink.socket` writes it to
+  `/var/log/keel/netconsole/<sender ip>.log`. Read that file on the survivor
+  first: it holds what the hung board could no longer write to its own disk.
+  The peer list and the `fleet4` set that admits it are both the deploy's
+  (`consolePeers`).
 - **An `edge` service trusts the identity header only from an address, and on
   a bridge that address is the gateway.** The gate's verdict reaches a service
   as `X-Auth-Request-User`, copied onto the request by the proxy, and a service

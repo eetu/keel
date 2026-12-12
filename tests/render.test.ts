@@ -29,6 +29,7 @@ import {
   MESH_SETUP_KEY_SUFFIX,
   MESH_STATE_DIR,
 } from "../src/render/mesh";
+import { NETCONSOLE_PORT } from "../src/render/netconsole";
 import { renderNftForward } from "../src/render/nftForward";
 import { NETWORK_INTERFACES } from "../src/render/quadlet";
 import { file, merge } from "../src/render/tree";
@@ -293,8 +294,12 @@ describe("packet filter", () => {
       .filter((line) => line.includes("dport") && !line.includes("sport"));
     for (const rule of serviceRules) {
       const literal = /dport (\d+)/.exec(rule);
-      if (literal) expect(literal[1], rule).toBe("22");
+      if (literal === null || literal[1] === "22") continue;
+      // The one other literal port is the kernel console's, and it answers only
+      // a set the image ships empty: nothing, until a deploy names a board.
+      expect(rule).toBe(`ip saddr @fleet4 udp dport ${NETCONSOLE_PORT} accept`);
     }
+    expect(nft).toContain("set fleet4 { type ipv4_addr; }");
     expect(serviceRules.filter((rule) => rule.includes("dport 22"))).toEqual([
       "ip saddr @lan4 tcp dport 22 accept",
       "ip saddr @mesh4 tcp dport 22 accept",

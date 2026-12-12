@@ -1,5 +1,5 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "extends": ["@anarkisti/biome-config"],
-  "files": { "includes": ["**", "!.yarn", "!sdks", "!build", "!state"] }
+  "files": { "includes": ["**", "!.yarn", "!sdks", "!build", "!state", "!state.pre-nas.bak"] }
 }

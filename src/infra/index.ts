@@ -29,6 +29,7 @@ import { INSTALLATION } from "../config/installation";
 import { REMOTES, SERVICES } from "../config/services";
 import {
   catalogOf,
+  consolePeers,
   dependencyNames,
   deployedAccountEmail,
   deploymentGaps,
@@ -57,6 +58,11 @@ import { DDNS_CONFIG_PATH, DDNS_SECRETS_PATH, renderDdnsConfig } from "../render
 import { HOSTS_CONFIG_PATH, KEEL_HOSTS_SERVICE, renderHostsConfig } from "../render/hosts";
 import { MESH_INTERFACE } from "../render/mesh";
 import { isIpAddress, mountedShares } from "../render/mount";
+import {
+  KEEL_NETCONSOLE_SERVICE,
+  NETCONSOLE_CONFIG_PATH,
+  renderNetconsoleConfig,
+} from "../render/netconsole";
 import { NFT_FORWARD_PATH, renderNftForward } from "../render/nftForward";
 import { NFT_GUARD_PATH, renderNftGuard } from "../render/nftGuard";
 import {
@@ -313,6 +319,34 @@ new RemoteFile("keel-alert-config", {
   content: renderAlertConfig(INSTALLATION.alerts),
   mode: "644",
 });
+
+/**
+ * Where this board's kernel console goes, and — through `fleet4` in the port
+ * file below — whose it admits: one list, so a board never sends to a peer that
+ * drops it. Reloaded rather than started for the reason `keel-hosts` is: the
+ * unit ran at boot and stays active, and its ExecReload= rebuilds the targets.
+ */
+const peers = consolePeers(INSTALLATION, hostName);
+const netconsoleConfig = renderNetconsoleConfig(peers);
+const netconsoleFile = new RemoteFile("keel-netconsole-config", {
+  host: sshTarget,
+  sshArgs,
+  path: NETCONSOLE_CONFIG_PATH,
+  content: netconsoleConfig,
+  mode: "644",
+});
+new SystemdUnit(
+  "keel-netconsole",
+  {
+    host: sshTarget,
+    sshArgs,
+    unit: KEEL_NETCONSOLE_SERVICE,
+    quadlet: false,
+    action: "reload",
+    trigger: createHash("sha256").update(netconsoleConfig).digest("hex"),
+  },
+  { dependsOn: [netconsoleFile] },
+);
 
 /**
  * A share's mount depends on this host's name reaching `/etc/hosts` first:
@@ -813,7 +847,7 @@ const admitted =
   publicProxy === null
     ? mine
     : mine.map((spec) => (spec.name === publicProxy.name ? publicProxy : spec));
-const portRules = renderNftServices(admitted, INSTALLATION.network.lanAddress);
+const portRules = renderNftServices(admitted, INSTALLATION.network.lanAddress, peers);
 const portsFile = new RemoteFile("nft-services", {
   host: sshTarget,
   sshArgs,
@@ -858,7 +892,7 @@ new PacketFilter(
   {
     host: sshTarget,
     sshArgs,
-    sets: nftSetElements(admitted, INSTALLATION.network.lanAddress),
+    sets: nftSetElements(admitted, INSTALLATION.network.lanAddress, peers),
     trigger: createHash("sha256")
       .update([portRules, forwardRules, guardRules].join("\n"))
       .digest("hex"),
