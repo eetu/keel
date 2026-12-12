@@ -46,6 +46,14 @@
   // repository with this traffic is nothing.
   rebaseWhen: "behind-base-branch",
 
+  // No hourly cap on new PRs. The default of two an hour assumes Renovate runs
+  // every hour; run once a week it is two PRs a week, taken from a queue sorted
+  // digests first, then patches, then minors. Something new always sorts ahead
+  // of a minor image bump, so one can wait forever: Pi-hole's did, for three
+  // months. `prConcurrentLimit` keeps its default of ten, which is what bounds
+  // the CI one run can start.
+  prHourlyLimit: 0,
+
   // The bridged NetBird SDK. `sdks/netbird/package.json` is generator output —
   // it pins the TypeScript the postinstall would compile it with, not anything
   // this repository chose — and the way to move it is `pulumi package add`
