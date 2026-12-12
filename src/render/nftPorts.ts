@@ -148,7 +148,11 @@ export function publicProxyIngress(
  * numerically — the same canonical form the provider builds out of `nft -j`, so
  * the comparison is string equality and any difference is a reload.
  */
-export function nftSetElements(specs: readonly ServiceSpec[], proxyAddress = ""): string {
+export function nftSetElements(
+  specs: readonly ServiceSpec[],
+  proxyAddress = "",
+  consolePeers: readonly string[] = [],
+): string {
   const union = new Map<string, number[]>(SETS.map(([, set]) => [set, []]));
   for (const spec of specs) {
     for (const [key, set] of SETS) {
@@ -159,6 +163,25 @@ export function nftSetElements(specs: readonly ServiceSpec[], proxyAddress = "")
   return [
     ...SETS.map(([, set]) => `${set}=${elements(union.get(set)!)}`),
     `proxy4=${routed ? proxyAddress : ""}`,
+    // Sorted as strings, which is how the provider sorts what `nft -j` returns.
+    `fleet4=${[...new Set(consolePeers)].sort().join(", ")}`,
+  ].join("\n");
+}
+
+const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+
+/** The boards whose kernel consoles this one receives — see `netconsole.ts`. */
+function consolePeersBlock(peers: readonly string[]): string | null {
+  if (peers.length === 0) return null;
+  for (const peer of peers) {
+    if (!IPV4.test(peer)) throw new Error(`not an IPv4 address: ${peer}`);
+  }
+  return [
+    "# the other boards, whose kernel consoles this one keeps",
+    "table inet keel {",
+    `    set fleet4 { type ipv4_addr; elements = { ${[...new Set(peers)].sort().join(", ")} } }`,
+    "}",
+    "",
   ].join("\n");
 }
 
@@ -168,7 +191,7 @@ export function nftSetElements(specs: readonly ServiceSpec[], proxyAddress = "")
  */
 function proxyAddressBlock(specs: readonly ServiceSpec[], proxyAddress: string): string | null {
   if (!specs.some((spec) => (spec.ingress?.proxyTcp?.length ?? 0) > 0)) return null;
-  if (!/^\d{1,3}(?:\.\d{1,3}){3}$/.test(proxyAddress)) {
+  if (!IPV4.test(proxyAddress)) {
     throw new Error(`not an IPv4 address: ${proxyAddress}`);
   }
   return [
@@ -180,12 +203,17 @@ function proxyAddressBlock(specs: readonly ServiceSpec[], proxyAddress: string):
   ].join("\n");
 }
 
-export function renderNftServices(specs: readonly ServiceSpec[], proxyAddress = ""): string {
+export function renderNftServices(
+  specs: readonly ServiceSpec[],
+  proxyAddress = "",
+  consolePeers: readonly string[] = [],
+): string {
   const blocks = [
     ...[...specs]
       .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
       .map(renderNftPorts),
     proxyAddressBlock(specs, proxyAddress),
+    consolePeersBlock(consolePeers),
   ].filter((rules) => rules !== null);
   return blocks.length === 0
     ? "# Nothing in the deployed set answers the network itself.\n"

@@ -209,6 +209,38 @@ function shutdownTimeout(): Tree {
   );
 }
 
+/**
+ * The SoC's watchdog, fed by PID 1, so a board that stops answering resets
+ * itself rather than waiting for somebody to pull its plug.
+ *
+ * The hang this exists for is the first boot after a weekly update: three of ten
+ * between October and December stopped answering — the one that could be timed,
+ * six minutes in, and not even to ARP — and stayed down until a power cycle hours
+ * later, while the boot after each came up clean on the same image. A reset makes
+ * that second boot happen a minute later instead.
+ *
+ * 15 s is the BCM2835's own hardware heartbeat. The driver reports no
+ * `max_timeout`, so a longer value would be accepted with the kernel's
+ * watchdog core feeding the hardware in between — and a kernel that hangs stops
+ * feeding it at 15 s whatever was asked. Asking for the same 15 s makes a stuck
+ * PID 1 and a stuck kernel one case. It was measured before it was armed: a
+ * softdog at 15 s that only logged, pinged by an ordinary process at ordinary
+ * priority, came no closer than 0.19 s through a full deploy and 0.00 s through
+ * a boot's container start.
+ *
+ * A reboot keeps systemd's own ten-minute `RebootWatchdogSec`, which the same
+ * driver accepts, so a shutdown that wedges is reset too.
+ */
+function watchdog(): Tree {
+  return file(
+    "/usr/lib/systemd/system.conf.d/99-keel-watchdog.conf",
+    dedent(`
+      [Manager]
+      RuntimeWatchdogSec=15s
+    `),
+  );
+}
+
 function coredump(): Tree {
   return file(
     "/usr/lib/systemd/coredump.conf.d/99-keel.conf",
@@ -499,6 +531,7 @@ export function renderBase(): Tree {
     journald(),
     coredump(),
     shutdownTimeout(),
+    watchdog(),
     modprobeDeny(),
     tmpfiles(),
     maskedUnits(),

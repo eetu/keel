@@ -1114,6 +1114,23 @@ export function proxyHostName(
   return roleHost(installation, specs, "proxy");
 }
 
+/**
+ * The boards a host's kernel console goes to, which are also the boards whose
+ * consoles it admits: every other host with an address. Symmetric, so every
+ * board's last words land on every board still up, and derived, so a board
+ * joins by having the address it already needs for anything to route to it.
+ *
+ * Empty for a host with no address of its own: its peers' filters would not
+ * know where its packets came from and would drop every one.
+ */
+export function consolePeers(installation: Installation, self: string): readonly string[] {
+  if (installation.hosts[self]?.address === undefined) return [];
+  return Object.entries(installation.hosts)
+    .filter(([name]) => name !== self)
+    .flatMap(([, host]) => (host.address === undefined ? [] : [host.address]))
+    .sort();
+}
+
 type Routed = { host: string; spec: ServiceSpec; remote: RemoteSpec };
 
 /**

@@ -9,6 +9,11 @@ import { renderFlightRecorder } from "./flightrecorder";
 import { KEEL_HOSTS_SERVICE, KEEL_HOSTS_TIMER, renderHosts } from "./hosts";
 import { renderMemory } from "./memory";
 import { KEEL_MESH_SERVICE, renderMesh } from "./mesh";
+import {
+  KEEL_NETCONSOLE_SERVICE,
+  KEEL_NETCONSOLE_SINK_SOCKET,
+  renderNetconsole,
+} from "./netconsole";
 import { renderNetwork } from "./network";
 import { renderNftables } from "./nftables";
 import { renderNetworks } from "./quadlet";
@@ -67,6 +72,11 @@ const UNITS = [
   // nothing. Not a required unit: a board that is not a peer is a board doing
   // its job, and greenboot must not roll an image back for it.
   KEEL_MESH_SERVICE,
+  // Sends the kernel console to the boards the deploy names, and receives
+  // theirs. Enabled on every board because there is one image; with no peer
+  // named, the first sends nothing and the second is a socket nobody reaches.
+  KEEL_NETCONSOLE_SERVICE,
+  KEEL_NETCONSOLE_SINK_SOCKET,
   "keel-podman-prune.timer",
   // Listed explicitly even though its own package presets it, so the
   // "every presetted unit is enabled" image check covers the thing that decides
@@ -119,6 +129,14 @@ const ADVISORIES: readonly Validation[] = [
     // laptop that built the image rather than the board that boots it.
     hostOnly: true,
   },
+  // A watchdog nothing opened resets nothing, and says so nowhere: the driver is
+  // a module, and a board whose kernel never loaded it hangs exactly as it did
+  // before the setting existed.
+  {
+    label: "hardware watchdog armed",
+    command: "grep -qx active /sys/class/watchdog/watchdog0/state",
+    hostOnly: true,
+  },
 ];
 
 export type RenderResult = {
@@ -143,6 +161,7 @@ export function renderAll(): RenderResult {
       renderDns(),
       renderHosts(),
       renderMesh(),
+      renderNetconsole(),
       renderAlert(),
       renderDdns(),
       renderRemount(),
