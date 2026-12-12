@@ -433,7 +433,7 @@ export const EXAMPLE_SERVICES: readonly ServiceSpec[] = [
     // image, so nothing copies it into storage at install time and a digest
     // reference is free to use. Resolve with `scripts/pin-image.sh`.
     image:
-      "docker.io/pihole/pihole:2026.07.2@sha256:a29ad980775f38a8e7524a206ff9c125bc6fcfd9de8de1fc93d2de0671cc1d34",
+      "docker.io/pihole/pihole:2026.11.0@sha256:13089e5c4d33c5cd8eb7b011949a380145f3ff1405dea24c81dd54dcb255b792",
     // The web UI's port. With host networking there is nothing to publish; this
     // is what the service binds and what Traefik will proxy.
     port: 8080,
