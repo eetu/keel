@@ -36,7 +36,7 @@
     "@anarkisti/biome-config": "^1.0.0",
     "@biomejs/biome": "^2.5.15",
     "@types/node": "^24.0.0",
-    "pulumi": "3.263.0",
+    "pulumi": "3.280.0",
     "tsx": "^4.20.0",
     "typescript": "^6.0.2",
     "vitest": "^4.1.10"
