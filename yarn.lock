@@ -1450,7 +1450,7 @@ __metadata:
     "@pulumi/pulumi": "npm:^3.150.0"
     "@pulumi/random": "npm:^4.21.1"
     "@types/node": "npm:^24.0.0"
-    pulumi: "npm:3.263.0"
+    pulumi: "npm:3.280.0"
     tsx: "npm:^4.20.0"
     typescript: "npm:^6.0.2"
     vitest: "npm:^4.1.10"
@@ -1799,12 +1799,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"pulumi@npm:3.263.0":
-  version: 3.263.0
-  resolution: "pulumi@npm:3.263.0"
+"pulumi@npm:3.280.0":
+  version: 3.280.0
+  resolution: "pulumi@npm:3.280.0"
   bin:
     pulumi: run.js
-  checksum: 10/ab106a3ec65a79a809c975314839ed019ca7ee3917c4159646d8e624f11f12b170535c429f4dad576e1ac9afe639aa4c7a49cafb9a8c62554cd09df6f22ba650
+  checksum: 10/b41035e3cb8bbb53fdf255c7d17ed918d83602c8114e04c10831ffa140913c0e0c3694d53b0aabff61af52956edbcaeb7d0abaa6c534f2691f480648f392a2a0
   languageName: node
   linkType: hard
 
