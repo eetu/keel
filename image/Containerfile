@@ -4,7 +4,7 @@
 #
 # The base is pinned deliberately: this is the kernel and userspace a 1 GB board
 # has to boot, and a surprise minor is how remote access gets lost.
-ARG BASE=quay.io/fedora/fedora-bootc:43
+ARG BASE=quay.io/fedora/fedora-bootc:46
 FROM ${BASE}
 
 # The registry's own link back to the repo that built this image — the one thing
