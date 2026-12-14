@@ -98,7 +98,7 @@ export const EXAMPLE_SERVICES: readonly ServiceSpec[] = [
     name: "traefik",
     description: "TLS terminator and the only listener facing the LAN",
     image:
-      "docker.io/library/traefik:v3.8.2@sha256:72627d0bb6cf903d5bf83bc5c7ed623172b1d1abc3dd750cc00fb8f6890fe531",
+      "docker.io/library/traefik:v3.8.2@sha256:2726607832a1f9475c4b011547ccc27bba3d29bca70841696e46fd3f3cdaf267",
     // What it binds on the host. Every other service's port is a loopback
     // upstream behind this one.
     port: 443,
