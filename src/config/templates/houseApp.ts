@@ -136,8 +136,7 @@ type HouseAppFacts = {
  * house's item name read by every other deploy without being told.
  */
 type HouseAppAuth =
-  | { auth: "open" | "edge"; identityItem?: never }
-  | { auth: "oidc"; identityItem: string };
+  { auth: "open" | "edge"; identityItem?: never } | { auth: "oidc"; identityItem: string };
 
 /** The fields the six facts stand in for; everything else on a spec is an override. */
 type Derived = "name" | "description" | "image" | "port" | "memory" | "auth";
