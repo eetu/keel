@@ -16,11 +16,11 @@ The division of labour is the whole design:
   the device — pihole, traefik, kanidm and oauth2-proxy included, alongside the
   app services — as quadlets it writes and manages, plus their Traefik routes,
   their memory caps, the ports the packet filter admits to them, their encrypted
-  secret blobs, their public Cloudflare DNS records, and the mesh — its
-  coordinator's first account, the identity provider it federates to, and the
-  groups, enrolment keys, routes and DNS behind its API — with Kanidm OAuth2
-  clients, the restic repository and each host's booted image digest still to
-  come as those providers land.
+  secret blobs, their public Cloudflare DNS records, the OAuth2 clients Kanidm
+  signs people in as, and the mesh — its coordinator's first account, the
+  identity provider it federates to, and the groups, enrolment keys, routes and
+  DNS behind its API — with the restic repository and each host's booted image
+  digest still to come as those providers land.
 
 The line between them is change frequency. An app service changes weekly and
 `pulumi up` applies it in seconds; the machine changes rarely and costs a reboot.
@@ -52,11 +52,12 @@ built from them:
   `refresh`, never on a preview.
 
 `Service` (`src/infra/service.ts`) composes them: one `ServiceSpec` becomes a
-quadlet, a memory drop-in, a unit, a route file, and — as that provider lands —
-an OIDC client. Its public DNS record is a resource of its own beside it, in
-`src/infra/index.ts` rather than inside `Service`, one per `publicDns: true`
-vhost — see below. The ports it asks the packet filter for go into one file the
-program writes for the whole host; see the trap about the merge.
+quadlet, a memory drop-in, a unit and a route file. Its public DNS record and
+its OIDC client are resources of their own beside it, in `src/infra/index.ts`
+rather than inside `Service` — a `cloudflare.DnsRecord` per `publicDns: true`
+vhost and a `KanidmClient` per `oidcClient` — see below. The ports it asks the
+packet filter for go into one file the program writes for the whole host; see
+the trap about the merge.
 
 **Why quadlets and not `@pulumi/docker` against the podman socket.** The Docker
 API has no `EnvironmentFile`, so environment would have to be passed inline and
@@ -131,7 +132,7 @@ Three consequences worth knowing:
 ## Commands
 
 ```fish
-node .yarn/releases/yarn-4.18.0.cjs install  # what a `yarn` on PATH delegates to
+node .yarn/releases/yarn-*.cjs install  # what a `yarn` on PATH delegates to
 yarn validate                 # typecheck + lint (incl. formatting) + tests — run before landing
 CI=true yarn test             # the same tests, refusing to write a snapshot it has not seen
 yarn render                   # config -> build/root/
@@ -381,15 +382,15 @@ Pi-hole does — the proxy would reach the API with the resolver down, paying a
 timeout per query on an unfiltered path.
 
 **A fresh host is one `pulumi up`.** The failure that used to need a human
-sequencing it: Kanidm exits without `/etc/kanidm/certs/chain.pem`, that file comes
-from the cert-sync one-shot reading the proxy's ACME store, and the proxy starts
-answering minutes before DNS-01 completes. Three things close it. The proxy's
-start job means "answering" (`traefik healthcheck` against a ping entry point in
-its own static config). The cert-sync one-shot **waits** for a wildcard to appear,
-bounded by the store's `settleSeconds`, so the certificate is a precondition
-rather than a race. And Kanidm's start job means "serving TLS", so a certificate
-that never arrives fails the deploy by name instead of leaving a crash loop that
-`systemctl start` reported as success.
+sequencing it: Kanidm exits without `/etc/kanidm/certs/chain.pem`, that file
+comes from the cert-sync one-shot reading the proxy's ACME store, and the proxy
+starts answering minutes before DNS-01 completes. Three things close it. The
+proxy's start job means "answering" (`TRAEFIK_HEALTH_CMD`, a busybox `wget` of
+the ping entry point in its own static config). The cert-sync one-shot **waits**
+for a wildcard to appear, bounded by the store's `settleSeconds`, so the
+certificate is a precondition rather than a race. And Kanidm's start job means
+"serving TLS", so a certificate that never arrives fails the deploy by name
+instead of leaving a crash loop that `systemctl start` reported as success.
 
 Every link in that chain is a start job that means _answering_, the resolver's
 included: Pi-hole's `healthCmd` is a `+norecurse` query for its own name, so
@@ -420,12 +421,14 @@ check at all, and the rest complete their start job when the container starts.
 **What the chain actually delays is Kanidm**, so single sign-on is unavailable
 for roughly two minutes after a reboot while everything else is already serving.
 
-The time is the price of each check rather than the number of them. Traefik was
-serving at 7.7 s and its unit went active at 50 s, because `traefik healthcheck`
-re-execs a 167 MB Go binary — 39 s with cold page cache against 0.5 s warm, and
-at boot every page is cold while twenty-three other containers fault theirs in
-over the same disk. A cheaper check is worth more here than a shorter chain, and
-shortening the chain would cost the one-`pulumi up` property above for nothing.
+The time is the price of each check rather than the number of them. The boot
+above was measured with `traefik healthcheck`: the proxy was serving at 7.7 s
+and its unit went active at 50 s, because that subcommand re-execs a 167 MB Go
+binary — 39 s with cold page cache against 0.5 s warm, and at boot every page is
+cold while twenty-three other containers fault theirs in over the same disk.
+`TRAEFIK_HEALTH_CMD` asks the same endpoint with busybox `wget`, 2.8 s cold. A
+cheaper check is worth more here than a shorter chain, and shortening the chain
+would cost the one-`pulumi up` property above for nothing.
 
 Deliberately **not** chained: the apps behind the gate. Nothing orders them after
 oauth2-proxy or Kanidm, so they answer before anyone can sign in to them. That is
@@ -479,10 +482,12 @@ clock is never started against a unit the manager has not generated.
 **A failure reaches a phone without anyone looking.** The image polls: every
 five minutes `keel-alert.service` (`src/render/alert.ts`) lists the units that
 are failed or stuck in `auto-restart`, posts each new one once with its journal
-tail, and posts once more when it recovers. Where it posts is the catalog's to
-say — the entry that declares the `alerts` role (ntfy, with its topic) is the
-sink, the deploy writes `/etc/keel/alert.conf` from it, and no claimant means an
-empty file and a silent poll. Polling and not `OnFailure=`: a quadlet's
+tail, and posts once more when it recovers. A board stalled on io or memory for
+three polls in a row is reported the same way. Where it posts is the
+installation's to say — `INSTALLATION.alerts`, an ntfy server and a topic, which
+the deploy writes to `/etc/keel/alert.conf`; leaving the field out means an
+empty file and a silent poll. The sink belongs off the board, since one running
+on it goes down with it. Polling and not `OnFailure=`: a quadlet's
 `Restart=always` keeps a crash-looping container in `activating (auto-restart)`
 and never in `failed`, so a hook would fire for nothing, and a hook is a line in
 every unit body, which is a restart of every service.
@@ -493,11 +498,10 @@ deployed service, dialled on loopback rather than through the proxy — a bridge
 service publishes its port there and a host-networked one binds it there, so
 every entry has a listener to dial and the proxy's own check still runs while
 the proxy is the thing that is down. Adding a service adds its check; nothing
-spells one out by name. The alert goes where the poller's already does: the
-`alerts` role's sink, over the topic it claims, so one phone carries both
-signals. The trade is the one an OIDC client makes — reaching every service's
-loopback port means running on the host's own network stack, past the route
-allowlist and the gate both.
+spells one out by name. The alert goes where the poller's already does,
+`INSTALLATION.alerts`, so one phone carries both signals. The trade is the one
+an OIDC client makes — reaching every service's loopback port means running on
+the host's own network stack, past the route allowlist and the gate both.
 
 **A credential only two machines need is generated where it is used.** The
 metrics hub's read-only account for the dashboard is created by the deploy: the
@@ -867,7 +871,12 @@ a Syncthing folder of its own, shared with the board's Syncthing so a copy lives
 off the deploy machine; its `.stignore`, tracked in git because Syncthing does
 not sync it, leaves out `.pulumi/backups` and `.pulumi/history`. The folder's
 path is `state/` and never the clone's root — a share rooted at the repository
-publishes the whole working tree into every peer's state directory.
+publishes the whole working tree into every peer's state directory. An SMB share
+is no home for it: macOS writes an AppleDouble `._*` sidecar beside every file it
+creates on plain Samba (the `com.apple.provenance` xattr), the lock file
+`pulumi up` writes for itself included, and Pulumi fails on those with
+`invalid character '\x00'`. Only server-side `vfs_fruit` avoids it, which consumer
+routers' USB shares do not offer.
 
 Do not read secret values into context. Reading `/etc/secrets/*` off a host, or
 `op read`/`op item get` on a value, dumps plaintext into the transcript. Using a
@@ -915,9 +924,9 @@ caps are held inside a budget.
 - **`keel.conf` is read at every boot, not only the first.** `keel-firstboot`
   converges: it compares before it writes, so a steady-state boot touches nothing
   under `/etc`, and changing a host's name or ranges is editing the file on the
-  ESP and rebooting — not a rebuild. On a card that has no `keel.conf` the unit
-  is inactive rather than failed, which is what keeps greenboot from rolling back
-  an image nobody has configured yet.
+  ESP and rebooting — not a rebuild. On a card that has no `keel.conf` the script
+  logs one line and exits 0, so the unit is successful rather than failed, which is
+  what keeps greenboot from rolling back an image nobody has configured yet.
 - **A rollback does not blocklist the digest it rolled back from.** greenboot
   undoes a bad boot, but `bootc-fetch-apply-updates.timer` has no memory of why —
   it re-stages the same digest at the next weekly window regardless. The fix for
