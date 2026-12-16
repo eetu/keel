@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`'kanidm' > prices the same caps on every profile 1`] = `
+exports[`kanidm > prices the same caps on every profile 1`] = `
 "[Service]
 MemoryHigh=128M
 MemoryMax=128M
@@ -13,7 +13,7 @@ MemoryMax=128M
 "
 `;
 
-exports[`'kanidm' > renders the same quadlet 1`] = `
+exports[`kanidm > renders the same quadlet 1`] = `
 "[Unit]
 Description=Identity provider — the OIDC issuer everything else trusts
 After=network-online.target boot-complete.target traefik.service kanidm-cert-sync.service
@@ -54,7 +54,7 @@ WantedBy=multi-user.target
 "
 `;
 
-exports[`'kanidm' > renders the same route 1`] = `
+exports[`kanidm > renders the same route 1`] = `
 "http:
   routers:
     kanidm:
@@ -74,12 +74,12 @@ exports[`'kanidm' > renders the same route 1`] = `
 "
 `;
 
-exports[`'kanidm' > writes the same set of files 1`] = `
+exports[`kanidm > writes the same set of files 1`] = `
 "quadlet /etc/containers/systemd/kanidm.container
 route /etc/traefik/dynamic/kanidm.yaml"
 `;
 
-exports[`'oauth2-proxy' > prices the same caps on every profile 1`] = `
+exports[`oauth2-proxy > prices the same caps on every profile 1`] = `
 "[Service]
 MemoryHigh=48M
 MemoryMax=48M
@@ -92,7 +92,7 @@ MemoryMax=48M
 "
 `;
 
-exports[`'oauth2-proxy' > renders the same quadlet 1`] = `
+exports[`oauth2-proxy > renders the same quadlet 1`] = `
 "[Unit]
 Description=Forward-auth gate in front of every SSO route
 After=network-online.target boot-complete.target keel-secrets.service kanidm.service
@@ -139,7 +139,7 @@ WantedBy=multi-user.target
 "
 `;
 
-exports[`'oauth2-proxy' > renders the same route 1`] = `
+exports[`oauth2-proxy > renders the same route 1`] = `
 "http:
   routers:
     oauth2-proxy:
@@ -158,7 +158,7 @@ exports[`'oauth2-proxy' > renders the same route 1`] = `
 "
 `;
 
-exports[`'oauth2-proxy' > renders the same sign-in file 1`] = `
+exports[`oauth2-proxy > renders the same sign-in file 1`] = `
 "<!DOCTYPE html>
 <html>
 <head><meta charset="utf-8"><title>Logging in...</title></head>
@@ -172,13 +172,13 @@ exports[`'oauth2-proxy' > renders the same sign-in file 1`] = `
 "
 `;
 
-exports[`'oauth2-proxy' > writes the same set of files 1`] = `
+exports[`oauth2-proxy > writes the same set of files 1`] = `
 "quadlet /etc/containers/systemd/oauth2-proxy.container
 route /etc/traefik/dynamic/oauth2-proxy.yaml
 sign-in /etc/oauth2-proxy/templates/sign_in.html mode=644 restarts=true"
 `;
 
-exports[`'pihole' > prices the same caps on every profile 1`] = `
+exports[`pihole > prices the same caps on every profile 1`] = `
 "[Service]
 MemoryHigh=160M
 MemoryMax=160M
@@ -191,7 +191,7 @@ MemoryMax=160M
 "
 `;
 
-exports[`'pihole' > renders the same hosts file 1`] = `
+exports[`pihole > renders the same hosts file 1`] = `
 "# Written by the deploy from the catalog — do not edit by hand.
 # Pi-hole's own local DNS records live in its web UI, not here.
 198.51.100.10 idm.example.test
@@ -201,7 +201,7 @@ exports[`'pihole' > renders the same hosts file 1`] = `
 "
 `;
 
-exports[`'pihole' > renders the same quadlet 1`] = `
+exports[`pihole > renders the same quadlet 1`] = `
 "[Unit]
 Description=Pi-hole: the LAN's resolver
 After=network-online.target boot-complete.target
@@ -240,7 +240,7 @@ WantedBy=multi-user.target
 "
 `;
 
-exports[`'pihole' > renders the same route 1`] = `
+exports[`pihole > renders the same route 1`] = `
 "http:
   routers:
     pihole:
@@ -272,232 +272,10 @@ exports[`'pihole' > renders the same route 1`] = `
 "
 `;
 
-exports[`'pihole' > writes the same set of files 1`] = `
+exports[`pihole > writes the same set of files 1`] = `
 "quadlet /etc/containers/systemd/pihole.container
 route /etc/traefik/dynamic/pihole.yaml
 hosts /var/lib/pihole/hosts/keel.list mode=644 restarts=false"
-`;
-
-exports[`'traefik' > prices the same caps on every profile 1`] = `
-"[Service]
-MemoryHigh=256M
-MemoryMax=256M
-[Service]
-MemoryHigh=256M
-MemoryMax=256M
-[Service]
-MemoryHigh=256M
-MemoryMax=256M
-"
-`;
-
-exports[`'traefik' > renders the same middlewares file 1`] = `
-"http:
-  middlewares:
-    internal-only:
-      ipAllowList:
-        sourceRange:
-          - "198.51.100.0/24"
-          - "198.18.0.0/15"
-          - "2001:db8:e5:1::/64"
-    sso-auth:
-      forwardAuth:
-        address: "http://127.0.0.1:4180/oauth2/auth"
-        trustForwardHeader: true
-        authResponseHeaders:
-          - X-Auth-Request-User
-          - X-Auth-Request-Email
-        maxResponseBodySize: 65536
-  serversTransports:
-    insecure-loopback:
-      insecureSkipVerify: true
-"
-`;
-
-exports[`'traefik' > renders the same quadlet 1`] = `
-"[Unit]
-Description=TLS terminator and the only listener facing the LAN
-After=network-online.target boot-complete.target keel-secrets.service pihole.service
-Wants=network-online.target
-
-[Container]
-ContainerName=traefik
-Image=docker.io/library/traefik:<version>@sha256:<digest>
-Network=host
-Volume=/etc/traefik:/etc/traefik:ro,Z
-Volume=/var/lib/traefik:/var/lib/traefik:Z
-EnvironmentFile=/etc/secrets/traefik.env
-HealthCmd=wget -q -O /dev/null http://127.0.0.1:9080/ping
-HealthStartupCmd=wget -q -O /dev/null http://127.0.0.1:9080/ping
-HealthStartupInterval=5s
-HealthInterval=5m
-HealthStartPeriod=10s
-Notify=healthy
-
-[Service]
-ExecStartPre=/usr/bin/mkdir -p /var/lib/traefik
-Slice=keel-core.slice
-OOMScoreAdjust=-500
-Restart=always
-RestartSec=10
-RestartSteps=5
-RestartMaxDelaySec=300
-TimeoutStartSec=600
-
-[Install]
-WantedBy=multi-user.target
-"
-`;
-
-exports[`'traefik' > renders the same route 1`] = `null`;
-
-exports[`'traefik' > renders the same static file 1`] = `
-"global:
-  checkNewVersion: false
-  sendAnonymousUsage: false
-
-log:
-  level: INFO
-
-accessLog:
-  format: json
-  fields:
-    names:
-      ClientUsername: drop
-    headers:
-      defaultMode: drop
-      names:
-        User-Agent: keep
-    queryParameters:
-      defaultMode: drop
-
-ping:
-  entryPoint: ping
-
-entryPoints:
-  ping:
-    address: "127.0.0.1:9080"
-    http:
-      aliasHeadersStrategy: delete
-  websecure:
-    address: ":443"
-    transport:
-      respondingTimeouts:
-        readTimeout: 1h
-    http:
-      aliasHeadersStrategy: delete
-      tls:
-        certResolver: cloudflare
-        domains:
-          - main: "example.test"
-            sans:
-              - "*.example.test"
-
-providers:
-  file:
-    directory: /etc/traefik/dynamic
-    watch: true
-
-certificatesResolvers:
-  cloudflare:
-    acme:
-      storage: /var/lib/traefik/acme.json
-      dnsChallenge:
-        provider: cloudflare
-        resolvers:
-          - "9.9.9.9:53"
-          - "149.112.112.112:53"
-"
-`;
-
-exports[`'traefik' > writes the same set of files 1`] = `
-"quadlet /etc/containers/systemd/traefik.container
-static /etc/traefik/traefik.yml mode=644 restarts=true
-middlewares /etc/traefik/dynamic/middlewares.yml mode=644 restarts=false"
-`;
-
-exports[`'vaultwarden' > prices the same caps on every profile 1`] = `
-"[Service]
-MemoryHigh=48M
-MemoryMax=48M
-[Service]
-MemoryHigh=48M
-MemoryMax=48M
-[Service]
-MemoryHigh=48M
-MemoryMax=48M
-"
-`;
-
-exports[`'vaultwarden' > renders the same quadlet 1`] = `
-"[Unit]
-Description=Bitwarden-compatible password server
-After=network-online.target boot-complete.target keel-secrets.service
-Wants=network-online.target
-
-[Container]
-ContainerName=vaultwarden
-Image=docker.io/vaultwarden/server:<version>@sha256:<digest>
-Network=keel-open.network
-PublishPort=127.0.0.1:8085:8085
-Volume=/var/lib/vaultwarden:/data:Z
-Environment=ROCKET_PORT=8085
-Environment=DOMAIN=https://vault.example.test
-Environment=SMTP_HOST=smtp.example.test
-Environment=SMTP_PORT=587
-Environment=SMTP_SECURITY=starttls
-EnvironmentFile=/etc/secrets/vaultwarden.env
-
-[Service]
-ExecStartPre=/usr/bin/mkdir -p /var/lib/vaultwarden
-Slice=keel-apps.slice
-OOMScoreAdjust=500
-Restart=always
-RestartSec=10
-RestartSteps=5
-RestartMaxDelaySec=300
-TimeoutStartSec=600
-
-[Install]
-WantedBy=multi-user.target
-"
-`;
-
-exports[`'vaultwarden' > renders the same route 1`] = `
-"http:
-  routers:
-    vaultwarden:
-      rule: "Host(\`vault.example.test\`)"
-      entryPoints:
-        - websecure
-      service: vaultwarden
-      middlewares:
-        - internal-only
-        - oauth2-chain-vaultwarden
-      tls: {}
-  services:
-    vaultwarden:
-      loadBalancer:
-        servers:
-          - url: "http://127.0.0.1:8085"
-  middlewares:
-    oauth2-errors-vaultwarden:
-      errors:
-        status:
-          - "401"
-        service: oauth2-proxy@file
-        query: "/oauth2/sign_in?rd=https%3A%2F%2Fvault.example.test%2F"
-    oauth2-chain-vaultwarden:
-      chain:
-        middlewares:
-          - oauth2-errors-vaultwarden
-          - sso-auth
-"
-`;
-
-exports[`'vaultwarden' > writes the same set of files 1`] = `
-"quadlet /etc/containers/systemd/vaultwarden.container
-route /etc/traefik/dynamic/vaultwarden.yaml"
 `;
 
 exports[`the certificate sync > extracts the certificate with the same script 1`] = `
@@ -584,4 +362,226 @@ PathChanged=/var/lib/traefik/acme.json
 [Install]
 WantedBy=multi-user.target
 "
+`;
+
+exports[`traefik > prices the same caps on every profile 1`] = `
+"[Service]
+MemoryHigh=256M
+MemoryMax=256M
+[Service]
+MemoryHigh=256M
+MemoryMax=256M
+[Service]
+MemoryHigh=256M
+MemoryMax=256M
+"
+`;
+
+exports[`traefik > renders the same middlewares file 1`] = `
+"http:
+  middlewares:
+    internal-only:
+      ipAllowList:
+        sourceRange:
+          - "198.51.100.0/24"
+          - "198.18.0.0/15"
+          - "2001:db8:e5:1::/64"
+    sso-auth:
+      forwardAuth:
+        address: "http://127.0.0.1:4180/oauth2/auth"
+        trustForwardHeader: true
+        authResponseHeaders:
+          - X-Auth-Request-User
+          - X-Auth-Request-Email
+        maxResponseBodySize: 65536
+  serversTransports:
+    insecure-loopback:
+      insecureSkipVerify: true
+"
+`;
+
+exports[`traefik > renders the same quadlet 1`] = `
+"[Unit]
+Description=TLS terminator and the only listener facing the LAN
+After=network-online.target boot-complete.target keel-secrets.service pihole.service
+Wants=network-online.target
+
+[Container]
+ContainerName=traefik
+Image=docker.io/library/traefik:<version>@sha256:<digest>
+Network=host
+Volume=/etc/traefik:/etc/traefik:ro,Z
+Volume=/var/lib/traefik:/var/lib/traefik:Z
+EnvironmentFile=/etc/secrets/traefik.env
+HealthCmd=wget -q -O /dev/null http://127.0.0.1:9080/ping
+HealthStartupCmd=wget -q -O /dev/null http://127.0.0.1:9080/ping
+HealthStartupInterval=5s
+HealthInterval=5m
+HealthStartPeriod=10s
+Notify=healthy
+
+[Service]
+ExecStartPre=/usr/bin/mkdir -p /var/lib/traefik
+Slice=keel-core.slice
+OOMScoreAdjust=-500
+Restart=always
+RestartSec=10
+RestartSteps=5
+RestartMaxDelaySec=300
+TimeoutStartSec=600
+
+[Install]
+WantedBy=multi-user.target
+"
+`;
+
+exports[`traefik > renders the same route 1`] = `null`;
+
+exports[`traefik > renders the same static file 1`] = `
+"global:
+  checkNewVersion: false
+  sendAnonymousUsage: false
+
+log:
+  level: INFO
+
+accessLog:
+  format: json
+  fields:
+    names:
+      ClientUsername: drop
+    headers:
+      defaultMode: drop
+      names:
+        User-Agent: keep
+    queryParameters:
+      defaultMode: drop
+
+ping:
+  entryPoint: ping
+
+entryPoints:
+  ping:
+    address: "127.0.0.1:9080"
+    http:
+      aliasHeadersStrategy: delete
+  websecure:
+    address: ":443"
+    transport:
+      respondingTimeouts:
+        readTimeout: 1h
+    http:
+      aliasHeadersStrategy: delete
+      tls:
+        certResolver: cloudflare
+        domains:
+          - main: "example.test"
+            sans:
+              - "*.example.test"
+
+providers:
+  file:
+    directory: /etc/traefik/dynamic
+    watch: true
+
+certificatesResolvers:
+  cloudflare:
+    acme:
+      storage: /var/lib/traefik/acme.json
+      dnsChallenge:
+        provider: cloudflare
+        resolvers:
+          - "9.9.9.9:53"
+          - "149.112.112.112:53"
+"
+`;
+
+exports[`traefik > writes the same set of files 1`] = `
+"quadlet /etc/containers/systemd/traefik.container
+static /etc/traefik/traefik.yml mode=644 restarts=true
+middlewares /etc/traefik/dynamic/middlewares.yml mode=644 restarts=false"
+`;
+
+exports[`vaultwarden > prices the same caps on every profile 1`] = `
+"[Service]
+MemoryHigh=48M
+MemoryMax=48M
+[Service]
+MemoryHigh=48M
+MemoryMax=48M
+[Service]
+MemoryHigh=48M
+MemoryMax=48M
+"
+`;
+
+exports[`vaultwarden > renders the same quadlet 1`] = `
+"[Unit]
+Description=Bitwarden-compatible password server
+After=network-online.target boot-complete.target keel-secrets.service
+Wants=network-online.target
+
+[Container]
+ContainerName=vaultwarden
+Image=docker.io/vaultwarden/server:<version>@sha256:<digest>
+Network=keel-open.network
+PublishPort=127.0.0.1:8085:8085
+Volume=/var/lib/vaultwarden:/data:Z
+Environment=ROCKET_PORT=8085
+Environment=DOMAIN=https://vault.example.test
+Environment=SMTP_HOST=smtp.example.test
+Environment=SMTP_PORT=587
+Environment=SMTP_SECURITY=starttls
+EnvironmentFile=/etc/secrets/vaultwarden.env
+
+[Service]
+ExecStartPre=/usr/bin/mkdir -p /var/lib/vaultwarden
+Slice=keel-apps.slice
+OOMScoreAdjust=500
+Restart=always
+RestartSec=10
+RestartSteps=5
+RestartMaxDelaySec=300
+TimeoutStartSec=600
+
+[Install]
+WantedBy=multi-user.target
+"
+`;
+
+exports[`vaultwarden > renders the same route 1`] = `
+"http:
+  routers:
+    vaultwarden:
+      rule: "Host(\`vault.example.test\`)"
+      entryPoints:
+        - websecure
+      service: vaultwarden
+      middlewares:
+        - internal-only
+        - oauth2-chain-vaultwarden
+      tls: {}
+  services:
+    vaultwarden:
+      loadBalancer:
+        servers:
+          - url: "http://127.0.0.1:8085"
+  middlewares:
+    oauth2-errors-vaultwarden:
+      errors:
+        status:
+          - "401"
+        service: oauth2-proxy@file
+        query: "/oauth2/sign_in?rd=https%3A%2F%2Fvault.example.test%2F"
+    oauth2-chain-vaultwarden:
+      chain:
+        middlewares:
+          - oauth2-errors-vaultwarden
+          - sso-auth
+"
+`;
+
+exports[`vaultwarden > writes the same set of files 1`] = `
+"quadlet /etc/containers/systemd/vaultwarden.container
+route /etc/traefik/dynamic/vaultwarden.yaml"
 `;
