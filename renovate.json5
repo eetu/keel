@@ -3,7 +3,11 @@
 // workflow's Wednesday build — so nothing here schedules anything.
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
-  extends: ["config:recommended"],
+  // The house defaults (eetu/actions/renovate): config:recommended, minor and patch
+  // updates in one PR, and a release age of 7 days (14 for a major, 5 for a patch)
+  // before an update is proposed. The quay.io images have no release times, so the
+  // preset lets theirs through unaged.
+  extends: ["github>eetu/actions//renovate/default#v1.2.0"],
 
   // A dependency PR merges itself once the image workflow's `render tests` job
   // is green, which is the same gate a hand-written PR passes. Nothing here
