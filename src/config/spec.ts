@@ -259,7 +259,17 @@ export type OidcClientSpec = {
    * the server's value as it is.
    */
   shortUsername?: boolean;
+  /**
+   * How many days a refresh token lasts unused; each refresh issues a new one.
+   * Kanidm's own is 16 hours, too short for a client idle overnight. A token also
+   * dies with the sign-in it was issued under, so past a day this needs the
+   * installation's `signInDays` as well. Dropping it leaves the server's value as
+   * it is.
+   */
+  refreshDays?: number;
 };
+
+export const DAY_SECONDS = 24 * 60 * 60;
 
 /** Everyone with a person account, which is who a client admits unless it says otherwise. */
 export const EVERY_PERSON = "idm_all_persons";
@@ -1833,6 +1843,7 @@ export type OidcRegistration = {
   groups: Readonly<Record<string, readonly string[]>>;
   pkce: boolean;
   shortUsername?: boolean;
+  refreshSeconds?: number;
   /** Where the generated secret lands: the field the client's entry reads. */
   secret: { item: string; field: string };
 };
@@ -1888,6 +1899,9 @@ export function oidcRegistrations(
         groups: client.groups ?? {},
         pkce: client.pkce ?? true,
         ...(client.shortUsername === undefined ? {} : { shortUsername: client.shortUsername }),
+        ...(client.refreshDays === undefined
+          ? {}
+          : { refreshSeconds: client.refreshDays * DAY_SECONDS }),
         secret: oidcClientSecretRef(identityItem, id),
       },
     ];

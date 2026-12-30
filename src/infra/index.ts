@@ -30,6 +30,7 @@ import { REMOTES, SERVICES } from "../config/services";
 import {
   catalogOf,
   consolePeers,
+  DAY_SECONDS,
   dependencyNames,
   deployedAccountEmail,
   deploymentGaps,
@@ -77,7 +78,7 @@ import KeelBackup from "./keelBackup";
 import CifsMount from "./mount";
 import declareMesh from "./netbird";
 import { ImageDigest } from "./providers/imageDigest";
-import { KanidmAdmin, KanidmClient } from "./providers/kanidmClient";
+import { KanidmAdmin, KanidmClient, KanidmSignIn } from "./providers/kanidmClient";
 import { BootstrapAccount, BootstrapConnector } from "./providers/netbirdAccount";
 import { PacketFilter } from "./providers/packetFilter";
 import { RemoteFile } from "./providers/remoteFile";
@@ -572,20 +573,30 @@ for (const spec of ordered) {
       },
       { dependsOn: [service] },
     );
+    const server = {
+      host: sshTarget,
+      sshArgs,
+      port: spec.port,
+      vault,
+      admin: {
+        account: adminRole.account,
+        item: identityItem,
+        field: adminRole.passwordField,
+      },
+    };
+    if (INSTALLATION.signInDays !== undefined) {
+      new KanidmSignIn(
+        `${spec.name}-sign-in`,
+        { ...server, seconds: INSTALLATION.signInDays * DAY_SECONDS },
+        { dependsOn: [admin] },
+      );
+    }
     const fleetSpecs = fleetServices(INSTALLATION, SERVICES);
     for (const client of oidcRegistrations(fleetSpecs, identityItem, INSTALLATION.network.domain)) {
       const registration = new KanidmClient(
         `${client.service}-oidc-client`,
         {
-          host: sshTarget,
-          sshArgs,
-          port: spec.port,
-          vault,
-          admin: {
-            account: adminRole.account,
-            item: identityItem,
-            field: adminRole.passwordField,
-          },
+          ...server,
           clientId: client.id,
           displayName: client.displayName,
           landing: client.landing,
@@ -594,6 +605,7 @@ for (const spec of ordered) {
           groups: client.groups,
           pkce: client.pkce,
           ...(client.shortUsername === undefined ? {} : { shortUsername: client.shortUsername }),
+          ...(client.refreshSeconds === undefined ? {} : { refreshSeconds: client.refreshSeconds }),
           secret: client.secret,
         },
         // Side by side: one that fails stops its own service and no other.

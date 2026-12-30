@@ -61,6 +61,8 @@ export const INSTALLATION: Installation = {
   },
 
   publicHosts: [],
+  // Days a sign-in lasts, for every account. Kanidm's own is one:
+  // signInDays: 30,
   // Zone records no entry derives, such as a mail provider's:
   // records: [{ type: "MX", name: "@", content: "mail.example.net", priority: 10 }],
 
