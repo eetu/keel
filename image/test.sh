@@ -179,7 +179,8 @@ echo "  keel-firstboot.service: ${firstboot_state}"
 # put in that group — and everything below is asked of the running daemons rather
 # than of the config files they were parsed from.
 echo "== the running sshd admits a group, and only the group"
-effective=$(podman exec "${name}" sshd -T)
+# Keywords in lower case: older OpenSSH prints `allowgroups`, 10.6 `AllowGroups`.
+effective=$(podman exec "${name}" sshd -T | awk '{ $1 = tolower($1) } 1')
 printf '%s\n' "${effective}" | grep -qx "allowgroups ${group}" || {
     echo "FAIL: sshd -T does not report 'allowgroups ${group}'"
     printf '%s\n' "${effective}" | grep -E '^(allow|deny)' || true

@@ -97,9 +97,14 @@ tests` check, and that ruleset isn't part of the repository.
 > still merge, and they merge before any test has finished.
 
 Renovate needs a repository secret, `RENOVATE_TOKEN`. Use a classic token with
-the `repo` scope, or a fine-grained one for the repository with read and write
-access to contents and pull requests. `GITHUB_TOKEN` doesn't work, because
-GitHub doesn't run workflows on pull requests that it opens.
+the `repo` and `workflow` scopes, or a fine-grained one for the repository with
+read and write access to commit statuses, contents, issues, pull requests and
+workflows. `GITHUB_TOKEN` doesn't work, because GitHub doesn't run workflows on
+pull requests that it opens.
+
+Without access to commit statuses, Renovate stops at its first new branch and
+the run still shows as successful. Its log then says `Repository has changed
+during renovation - aborting`.
 
 Renovate can't reach the images pinned in `services.local.ts`. `yarn update`
 covers those.
