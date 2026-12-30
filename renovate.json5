@@ -83,6 +83,11 @@
     enabled: true,
   },
 
+  // Pulumi serialises the dynamic providers through TypeScript's JavaScript API,
+  // which 7 does not ship, so every preview and deploy fails under it. Its peer
+  // range says `< 7`; raise this with it (pulumi/pulumi#21518).
+  packageRules: [{ matchPackageNames: ["typescript"], allowedVersions: "<7" }],
+
   // The base OS image. `image/Containerfile` already matches Renovate's
   // default dockerfile patterns (they cover the bare name `Containerfile`,
   // case-insensitively, not just `Dockerfile`), so this is confirmation on
