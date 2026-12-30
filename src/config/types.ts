@@ -295,6 +295,14 @@ export type Installation = {
    */
   publicHosts: readonly string[];
   /**
+   * How many days a sign-in at the identity provider lasts before it asks for
+   * credentials again. A token an app refreshes dies with the sign-in it was
+   * issued under, so this also caps every client's `refreshDays`. It applies to
+   * every account, and changing anything at the provider still asks again.
+   * Absent leaves the provider's own, which for Kanidm is one day.
+   */
+  signInDays?: number;
+  /**
    * Records the zone carries that no entry derives: a mail provider's MX, SPF,
    * DKIM and DMARC, a domain verification. Declared by the proxy's stack, the
    * one that owns the zone's other records, so a hand edit in the dashboard is

@@ -26,6 +26,7 @@ required unless the table says otherwise, even when nothing uses it yet.
 | `mesh.agentWireguardPort` | The board's WireGuard port, or `null` to send all mesh traffic through the relay                      |
 | `smtp`                    | `host`, `port` and `security` of the mail relay, where `security` is `starttls`, `force_tls` or `off` |
 | `publicHosts`             | Subdomains open to the internet                                                                       |
+| `signInDays`              | Optional. Days a login lasts, for every account and app. Kanidm's own is one                          |
 | `records`                 | Optional. Other records in the zone, such as a mail provider's MX and SPF                             |
 | `alerts`                  | Optional. The ntfy server's `url` and the `topic` for [alerts](operations.md#alerts)                  |
 | `backup`                  | The [share for backups](#shares)                                                                      |

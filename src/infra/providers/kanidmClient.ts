@@ -36,6 +36,11 @@
  * there is too — the vault's copy is compared with the server's by hash, and a
  * client whose secret is no longer the vault's is reported absent so the next
  * `up` adopts it and writes the current one.
+ *
+ * **How long a login lasts is two limits, and the shorter one wins.** A client's
+ * refresh token expires on its own (`refreshSeconds`), and Kanidm also drops
+ * every OAuth2 session whose parent login has expired, which is account policy
+ * (`KanidmSignIn`).
  */
 
 import * as pulumi from "@pulumi/pulumi";
@@ -59,7 +64,8 @@ export type KanidmAdminInputs = {
   field: string;
 };
 
-export type KanidmClientInputs = {
+/** Where the server is, and who a program signs in to it as. */
+export type KanidmServer = {
   host: string;
   sshArgs?: readonly string[];
   /** The provider's port on the board's loopback. */
@@ -67,6 +73,14 @@ export type KanidmClientInputs = {
   vault: string;
   /** Who registers: the account, and where its password is in the vault. */
   admin: { account: string; item: string; field: string };
+};
+
+export type KanidmSignInInputs = KanidmServer & {
+  /** How long a login lasts, for every account. */
+  seconds: number;
+};
+
+export type KanidmClientInputs = KanidmServer & {
   clientId: string;
   displayName: string;
   landing: string;
@@ -76,6 +90,8 @@ export type KanidmClientInputs = {
   pkce: boolean;
   /** Managed only when stated: see `OidcClientSpec`. */
   shortUsername?: boolean;
+  /** How long an unused refresh token lasts. Managed only when stated. */
+  refreshSeconds?: number;
   /** Where the secret the provider generates is written. */
   secret: { item: string; field: string };
 };
@@ -94,6 +110,8 @@ type Observed = {
   groups: Record<string, string[]>;
   pkce: boolean;
   shortUsername?: boolean;
+  /** 0 where the server has no value of its own and uses its default. */
+  refreshSeconds?: number;
 };
 
 /**
@@ -140,6 +158,7 @@ BASE = "https://127.0.0.1:%d" % P["port"]
 CONTEXT = ssl._create_unverified_context()
 SESSION = "X-KANIDM-AUTH-SESSION-ID"
 SHORT = "oauth2_prefer_short_username"
+REFRESH = "oauth2_refresh_token_expiry"
 WRITE_ATTEMPTS = 5
 PKCE = "oauth2_allow_insecure_client_disable_pkce"
 
@@ -247,6 +266,8 @@ def observe(token):
     }
     if want.get("shortUsername") is not None:
         state["shortUsername"] = first(SHORT, "false") == "true"
+    if want.get("refreshSeconds") is not None:
+        state["refreshSeconds"] = int(first(REFRESH, "0"))
     return state
 
 
@@ -316,6 +337,8 @@ attrs = {
 }
 if want.get("shortUsername") is not None:
     attrs[SHORT] = ["true" if want["shortUsername"] else "false"]
+if want.get("refreshSeconds") is not None:
+    attrs[REFRESH] = [str(want["refreshSeconds"])]
 if not want["pkce"]:
     attrs[PKCE] = ["true"]
 if had is None:
@@ -344,8 +367,30 @@ call("DELETE", "/v1/oauth2/" + P["client"]["id"], token=token, missing=True)
 print(json.dumps({}))
 `;
 
+/**
+ * How long a login lasts, set, read or put back to the server's default.
+ *
+ * On `idm_all_accounts`, the built-in group every account is in: the server
+ * takes the smallest value among a person's groups, so a longer one on any other
+ * group changes nothing. The server refills its default when the value is
+ * deleted. A login keeps the expiry it was made with.
+ */
+const SIGN_IN = `
+serving()
+token = login()
+group = "/v1/group/idm_all_accounts"
+expiry = "authsession_expiry"
+if P["action"] == "set":
+    call("PUT", group + "/_attr/" + expiry, [str(P["seconds"])], token=token)
+elif P["action"] == "reset":
+    call("DELETE", group + "/_attr/" + expiry, token=token)
+_, entry = call("GET", group, token=token)
+values = ((entry or {}).get("attrs") or {}).get(expiry) or ["0"]
+print(json.dumps({"seconds": int(values[0])}))
+`;
+
 /** The admin password, read for the length of one call and never an input. */
-async function adminPassword(props: KanidmClientInputs): Promise<string> {
+async function adminPassword(props: KanidmServer): Promise<string> {
   const value = await readField(props.vault, props.admin.item, props.admin.field);
   if (value === "") {
     throw new Error(
@@ -358,10 +403,10 @@ async function adminPassword(props: KanidmClientInputs): Promise<string> {
 
 /** One program on the board, its JSON answer back. The password rides on stdin. */
 async function speak<T>(
-  props: KanidmClientInputs,
+  props: KanidmServer,
   operation: string,
   body: string,
-  adopting = false,
+  details: object,
 ): Promise<T> {
   const { Buffer } = await import("node:buffer");
   const payload = Buffer.from(
@@ -371,17 +416,7 @@ async function speak<T>(
       pause: HEALTH_PAUSE_SECONDS,
       account: props.admin.account,
       password: await adminPassword(props),
-      client: {
-        id: props.clientId,
-        displayName: props.displayName,
-        landing: props.landing,
-        redirects: [...props.redirects].sort(),
-        scopeMap: props.scopeMap,
-        groups: props.groups,
-        pkce: props.pkce,
-        ...(props.shortUsername === undefined ? {} : { shortUsername: props.shortUsername }),
-      },
-      adopting,
+      ...details,
     }),
     "utf8",
   ).toString("base64");
@@ -394,8 +429,7 @@ async function speak<T>(
   if (result.status !== 0) {
     // The program's own sentence. Never its stdout, which can hold a secret.
     throw new Error(
-      `the identity provider could not ${operation} '${props.clientId}': ` +
-        `${result.stderr.trim() || "(no output)"}`,
+      `the identity provider could not ${operation}: ${result.stderr.trim() || "(no output)"}`,
     );
   }
   try {
@@ -403,8 +437,31 @@ async function speak<T>(
   } catch {
     // Not the parser's message: it quotes the text it choked on, which can hold
     // the secret.
-    throw new Error(`the identity provider's board answered '${props.clientId}' with no JSON`);
+    throw new Error(`the identity provider's board gave no JSON when asked to ${operation}`);
   }
+}
+
+/** `speak` about one client, in the shape the programs above read it. */
+function speakOf<T>(
+  props: KanidmClientInputs,
+  operation: string,
+  body: string,
+  adopting = false,
+): Promise<T> {
+  return speak<T>(props, `${operation} '${props.clientId}'`, body, {
+    client: {
+      id: props.clientId,
+      displayName: props.displayName,
+      landing: props.landing,
+      redirects: [...props.redirects].sort(),
+      scopeMap: props.scopeMap,
+      groups: props.groups,
+      pkce: props.pkce,
+      ...(props.shortUsername === undefined ? {} : { shortUsername: props.shortUsername }),
+      ...(props.refreshSeconds === undefined ? {} : { refreshSeconds: props.refreshSeconds }),
+    },
+    adopting,
+  });
 }
 
 async function digest(value: string): Promise<string> {
@@ -438,11 +495,12 @@ function normalised(props: KanidmClientInputs | Observed): string {
     sortValues(props.groups),
     props.pkce,
     props.shortUsername ?? null,
+    props.refreshSeconds ?? null,
   ]);
 }
 
 /** Where a client is, and who registers it: a change here is the same client asked again. */
-function address(props: KanidmClientInputs): string {
+function address(props: KanidmServer & { secret?: KanidmClientInputs["secret"] }): string {
   return JSON.stringify([
     props.host,
     props.sshArgs ?? [],
@@ -451,6 +509,16 @@ function address(props: KanidmClientInputs): string {
     props.admin,
     props.secret,
   ]);
+}
+
+/** The server keeps a lifetime as a whole number of seconds in 32 bits. */
+function lifetimeFailures(
+  property: string,
+  seconds: number | undefined,
+): pulumi.dynamic.CheckFailure[] {
+  if (seconds === undefined) return [];
+  if (Number.isInteger(seconds) && seconds > 0 && seconds < 2 ** 32) return [];
+  return [{ property, reason: `${seconds} is no lifetime in whole seconds` }];
 }
 
 /**
@@ -465,7 +533,7 @@ async function apply(inputs: KanidmClientInputs, adopting: boolean): Promise<Cli
   // One registration writes to the server at a time: it serves one write at a
   // time, and gives up on one that waits a few seconds for its turn.
   const answer = await locked(`kanidm-${inputs.host}-${inputs.port}`, () =>
-    speak<{ state: Observed; secret: string }>(inputs, "register", APPLY, adopting),
+    speakOf<{ state: Observed; secret: string }>(inputs, "register", APPLY, adopting),
   );
   const { vault, secret } = inputs;
   if ((await readField(vault, secret.item, secret.field)) !== answer.secret) {
@@ -484,7 +552,7 @@ export const clientProvider: pulumi.dynamic.ResourceProvider<KanidmClientInputs,
 
   async read(id, props) {
     if (!props) return { id: undefined };
-    const found = await speak<{ state: Observed | null; secretHash: string }>(
+    const found = await speakOf<{ state: Observed | null; secretHash: string }>(
       props,
       "look up",
       LOOK,
@@ -503,7 +571,7 @@ export const clientProvider: pulumi.dynamic.ResourceProvider<KanidmClientInputs,
   },
 
   async check(_olds, news) {
-    const failures: pulumi.dynamic.CheckFailure[] = [];
+    const failures = lifetimeFailures("refreshSeconds", news.refreshSeconds);
     const name = /^[a-z][a-z0-9_-]*$/;
     if (!name.test(news.clientId)) {
       failures.push({ property: "clientId", reason: `'${news.clientId}' is no client id` });
@@ -552,7 +620,47 @@ export const clientProvider: pulumi.dynamic.ResourceProvider<KanidmClientInputs,
   },
 
   async delete(_id, props) {
-    await locked(`kanidm-${props.host}-${props.port}`, () => speak(props, "remove", REMOVE));
+    await locked(`kanidm-${props.host}-${props.port}`, () => speakOf(props, "remove", REMOVE));
+  },
+};
+
+/** The sign-in length the server holds once `action` is done. */
+async function signIn(props: KanidmSignInInputs, action: "set" | "look" | "reset") {
+  const ask = () =>
+    speak<{ seconds: number }>(props, `${action} the sign-in length`, SIGN_IN, {
+      action,
+      seconds: props.seconds,
+    });
+  return action === "look" ? ask() : locked(`kanidm-${props.host}-${props.port}`, ask);
+}
+
+export const signInProvider: pulumi.dynamic.ResourceProvider<
+  KanidmSignInInputs,
+  KanidmSignInInputs
+> = {
+  async create(inputs) {
+    return { id: "sign-in", outs: { ...inputs, ...(await signIn(inputs, "set")) } };
+  },
+
+  async read(id, props) {
+    if (!props) return { id: undefined };
+    return { id, props: { ...props, ...(await signIn(props, "look")) } };
+  },
+
+  async check(_olds, news) {
+    return { inputs: news, failures: lifetimeFailures("seconds", news.seconds) };
+  },
+
+  async diff(_id, olds, news) {
+    return { changes: olds.seconds !== news.seconds || address(olds) !== address(news) };
+  },
+
+  async update(_id, _olds, news) {
+    return { outs: { ...news, ...(await signIn(news, "set")) } };
+  },
+
+  async delete(_id, props) {
+    await signIn(props, "reset");
   },
 };
 
@@ -648,6 +756,12 @@ export const adminProvider: pulumi.dynamic.ResourceProvider<KanidmAdminInputs, K
 export class KanidmAdmin extends pulumi.dynamic.Resource {
   constructor(name: string, args: Args<KanidmAdminInputs>, opts?: pulumi.CustomResourceOptions) {
     super(adminProvider, name, args, opts);
+  }
+}
+
+export class KanidmSignIn extends pulumi.dynamic.Resource {
+  constructor(name: string, args: Args<KanidmSignInInputs>, opts?: pulumi.CustomResourceOptions) {
+    super(signInProvider, name, args, opts);
   }
 }
 

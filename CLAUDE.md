@@ -1191,6 +1191,16 @@ start` on it is a no-op, and a name list written after boot would sit
   `src/config/keel.ts`, pinned for exactly this reason. A whitelist that still
   says loopback fails the way this does: Kanidm login succeeds, the gate passes,
   and the service shows its own login form.
+- **A client that keeps asking for a login is up against two limits, and the
+  shorter one wins.** Kanidm's refresh token lasts 16 hours unused
+  (`oidcClient.refreshDays`), and every token dies with the sign-in it was issued
+  under, a day by default (`Installation.signInDays`). Raising the first alone
+  still ends every session within the day. The sign-in length is account policy
+  on `idm_all_accounts`: the server takes the smallest value among a person's
+  groups, so a longer one on another group does nothing. A sign-in keeps the
+  expiry it was made with, so a new length counts from the next one. The server's
+  journal says which limit it was: `refresh token has expired`, or `Removing
+expired auth session`.
 - **The camera cannot run here.** The CSI stack needs the Raspberry Pi vendor
   kernel's `bcm2835-unicam`/`bcm2835-isp`, absent from every mainline kernel, and
   Picamera2 supports Raspberry Pi OS only. `ocular` stays on the `../raspi` card.

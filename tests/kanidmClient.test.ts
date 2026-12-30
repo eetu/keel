@@ -31,6 +31,8 @@ import {
   clientProvider,
   type KanidmAdminInputs,
   type KanidmClientInputs,
+  type KanidmSignInInputs,
+  signInProvider,
 } from "../src/infra/providers/kanidmClient";
 
 const VAULT = "fixture";
@@ -46,6 +48,8 @@ type Kanidm = {
   seen: Seen[];
   clients: Map<string, Client>;
   groups: Map<string, { uuid: string; members: string[] }>;
+  /** Account policy on `idm_all_accounts`, as the server keeps it. */
+  policy: { authsession_expiry: string };
   close: () => Promise<void>;
 };
 
@@ -104,6 +108,7 @@ async function kanidm(start: {
   const groups = new Map<string, { uuid: string; members: string[] }>([
     ["idm_all_persons", { uuid: "uuid-group-idm_all_persons", members: [] }],
   ]);
+  const policy = { authsession_expiry: "86400" };
   for (const [name, members] of Object.entries(start.groups ?? {})) {
     groups.set(name, { uuid: `uuid-group-${name}`, members: members.map((m) => PERSONS[m]) });
   }
@@ -167,6 +172,19 @@ async function kanidm(start: {
       }
       // /v1/group, /v1/group/<name>, /v1/group/<name>/_attr/member
       if (parts[1] === "group") {
+        if (parts[2] === "idm_all_accounts") {
+          if (parts[4] !== undefined && parts[4] !== "authsession_expiry")
+            return answer(403, "accessdenied");
+          if (method === "PUT") policy.authsession_expiry = (body as string[])[0];
+          // Deleted, the server refills its default.
+          if (method === "DELETE") policy.authsession_expiry = "86400";
+          return answer(
+            200,
+            method === "GET"
+              ? { attrs: { authsession_expiry: [policy.authsession_expiry] } }
+              : null,
+          );
+        }
         if (parts.length === 2 && method === "POST") {
           const name = (body as { attrs: { name: string[] } }).attrs.name[0];
           groups.set(name, { uuid: `uuid-group-${name}`, members: [] });
@@ -239,6 +257,7 @@ async function kanidm(start: {
     seen,
     clients,
     groups,
+    policy,
     close: () => new Promise<void>((done) => server.close(() => done())),
   };
 }
@@ -429,6 +448,23 @@ describe("registering a client", () => {
     expect(server.clients.get("kb")!.attrs.oauth2_prefer_short_username).toEqual(["true"]);
   });
 
+  it("sets how long a refresh token lasts, and sees it changed on the server", async () => {
+    server = await kanidm({});
+    const made = await clientProvider.create!(declared(server.port));
+    const attrs = server.clients.get("kb")!.attrs;
+    expect(attrs.oauth2_refresh_token_expiry).toBeUndefined();
+
+    const month = declared(server.port, { refreshSeconds: 2_592_000 });
+    expect((await clientProvider.diff!("kb", made.outs!, month)).changes).toBe(true);
+    const updated = await clientProvider.update!("kb", made.outs!, month);
+    expect(attrs.oauth2_refresh_token_expiry).toEqual(["2592000"]);
+    expect((await clientProvider.diff!("kb", updated.outs!, month)).changes).toBe(false);
+
+    delete attrs.oauth2_refresh_token_expiry;
+    const read = await clientProvider.read!("kb", updated.outs!);
+    expect((await clientProvider.diff!("kb", read.props!, month)).changes).toBe(true);
+  });
+
   it("sends a JSON content type only with a body", async () => {
     server = await kanidm({});
     await clientProvider.create!(declared(server.port));
@@ -473,6 +509,35 @@ describe("reading a client back", () => {
     const made = await clientProvider.create!(declared(server.port));
     server.clients.get("kb")!.secret = "reset-on-the-server";
     expect((await clientProvider.read!("kb", made.outs!)).id).toBeUndefined();
+  });
+});
+
+describe("how long a sign-in lasts", () => {
+  let server: Kanidm;
+  afterEach(async () => server.close());
+
+  it("is set for every account, read back as drift, and the server's own again when dropped", async () => {
+    server = await kanidm({});
+    const { host, port, vault, admin } = declared(server.port);
+    const month: KanidmSignInInputs = { host, port, vault, admin, seconds: 2_592_000 };
+
+    const made = await signInProvider.create!(month);
+    expect(server.policy.authsession_expiry).toBe("2592000");
+    expect((await signInProvider.diff!(made.id, made.outs!, month)).changes).toBe(false);
+
+    server.policy.authsession_expiry = "3600";
+    const read = await signInProvider.read!(made.id, made.outs!);
+    expect((await signInProvider.diff!(made.id, read.props!, month)).changes).toBe(true);
+
+    await signInProvider.delete!(made.id, made.outs!);
+    expect(server.policy.authsession_expiry).toBe("86400");
+  });
+
+  it("refuses a length that is not whole seconds", async () => {
+    server = await kanidm({});
+    const { host, port, vault, admin } = declared(server.port);
+    const inputs: KanidmSignInInputs = { host, port, vault, admin, seconds: 0.5 };
+    expect((await signInProvider.check!(inputs, inputs)).failures).toHaveLength(1);
   });
 });
 
@@ -557,6 +622,14 @@ describe("the fleet's clients", () => {
       const refs = Object.values(spec.secretEnv ?? {});
       expect(refs).toContainEqual(registration.secret);
     }
+  });
+
+  it("hands a client's refresh days to the registration in seconds", () => {
+    const gate = SERVICES.find((entry) => entry.name === "oauth2-proxy") as ServiceSpec;
+    const refreshDays = 30;
+    const spec = { ...gate, oidcClient: { ...gate.oidcClient!, refreshDays } };
+    const [registration] = oidcRegistrations([spec], "kanidm", "example.test");
+    expect(registration.refreshSeconds).toBe(2_592_000);
   });
 
   it("registers the gate at its callback, for every person", () => {
