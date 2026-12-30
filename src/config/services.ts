@@ -98,7 +98,7 @@ export const EXAMPLE_SERVICES: readonly ServiceSpec[] = [
     name: "traefik",
     description: "TLS terminator and the only listener facing the LAN",
     image:
-      "docker.io/library/traefik:v3.8.2@sha256:941d9c397e4e3a22376d0c7d188c441375f42ff6314330a67ab9ea5a21c32968",
+      "docker.io/library/traefik:v3.8.3@sha256:1b619d8d1a5b81c0669c88bb131d09e8fbf578f5105e6d4bc516121ef7db0a09",
     // What it binds on the host. Every other service's port is a loopback
     // upstream behind this one.
     port: 443,
@@ -189,7 +189,7 @@ export const EXAMPLE_SERVICES: readonly ServiceSpec[] = [
     name: "kanidm",
     description: "Identity provider — the OIDC issuer everything else trusts",
     image:
-      "docker.io/kanidm/server:1.12.3@sha256:584c9b301e1c24cf7e62b808b19d13904f11e4a55887b68368e157824fa39b6c",
+      "docker.io/kanidm/server:1.12.4@sha256:d806c9b1ed39ee066b4128afc09d9b5ede5dd815e6b9ee272aef44f21976677f",
     port: KANIDM_PORT,
     // Same shape as Traefik's above: 45 MB of the 47 is the Rust binary's own
     // text, and a 48 MB MemoryHigh sat underneath it — 9,465 throttle events
@@ -377,7 +377,7 @@ export const EXAMPLE_SERVICES: readonly ServiceSpec[] = [
     name: "vaultwarden",
     description: "Bitwarden-compatible password server",
     image:
-      "docker.io/vaultwarden/server:1.37.5@sha256:4fe17f415f90087377d37c755e0ea3cf189dcc6794e49cdd2a9adbb4937d9e1f",
+      "docker.io/vaultwarden/server:1.38.0@sha256:56a42f2a8c00a9cdc4ba9e4bcbbe752799d2fa602544b380aa487ca1013ff950",
     port: VAULTWARDEN_PORT,
     // A password manager's clients sit on phones and laptops whose resolver is
     // whatever the network handed them; the name has to resolve everywhere,
@@ -433,7 +433,7 @@ export const EXAMPLE_SERVICES: readonly ServiceSpec[] = [
     // image, so nothing copies it into storage at install time and a digest
     // reference is free to use. Resolve with `scripts/pin-image.sh`.
     image:
-      "docker.io/pihole/pihole:2026.11.0@sha256:13089e5c4d33c5cd8eb7b011949a380145f3ff1405dea24c81dd54dcb255b792",
+      "docker.io/pihole/pihole:2026.12.0@sha256:9834e31efea17a83073ad093cea1b5065610c2144738d7e64a01527baebc30c3",
     // The web UI's port. With host networking there is nothing to publish; this
     // is what the service binds and what Traefik will proxy.
     port: 8080,
