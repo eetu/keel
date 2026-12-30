@@ -127,6 +127,49 @@ service's log, and again when it clears.
 Nothing outside the board checks on it yet, so a board that loses power or
 network sends no alert at all.
 
+## Reach a board from the internet
+
+The board's own filter admits the world-facing ports from any address, in both
+address families: TCP 443 once a deployed vhost's subdomain is in `publicHosts`,
+plus every `ingress.worldTcp` and `worldUdp` the deployed entries declare. For a
+NetBird coordinator those are UDP 3478 (STUN) and UDP 51820 (the board's
+WireGuard). Whether that traffic reaches the board is decided by the router,
+once per family.
+
+**IPv4** is a port forward per port to the address the router reserves for the
+board. The forward must keep the client's source address. A router that
+masquerades inbound traffic makes every request arrive from the router's own
+LAN address, and the `internal-only` allowlist on every route then admits the
+whole internet.
+
+**IPv6** has no forward. The router's firewall admits a destination address,
+the ISP's delegated prefix can change, and `keel-ddns` publishes an AAAA record
+for each public name from the board's interface. So the rule matches only the
+address's last 64 bits. Those bits are stable because the image pins them to
+the board's MAC (`ipv6.addr-gen-mode=0`, `src/render/network.ts`): a reinstall
+or a new prefix keeps them. Read them from the board:
+
+```sh
+ssh raspi ip -6 addr show scope global   # 2001:db8:1:2:211:22ff:fe33:4455 → ::211:22ff:fe33:4455
+```
+
+On an Asus router (stock Asuswrt), go to Firewall → IPv6 Firewall, enable it,
+and add one rule per port with that suffix and an explicit mask as the Local
+IP:
+
+```
+::211:22ff:fe33:4455/::ffff:ffff:ffff:ffff
+```
+
+The mask is not optional. Without it the firmware writes a `/128` rule for the
+literal address `::211:…`, which matches nothing. With SSH enabled on the
+router, `ip6tables -S FORWARD | grep <suffix>` shows which one it made.
+
+A missing or wrong rule fails quietly: IPv6 clients try the AAAA record first,
+time out, and fall back to IPv4. Test from outside, from a phone on mobile data
+with Wi-Fi off, with `https://[<board's address>]/`. A certificate warning
+followed by Traefik's 404 means the rule works.
+
 ## Deploy when the NetBird server is down
 
 If a board runs the NetBird coordinator and the coordinator isn't answering, for
